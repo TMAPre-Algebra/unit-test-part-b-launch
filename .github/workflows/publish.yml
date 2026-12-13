@@ -1,0 +1,62 @@
+name: Publish Part B test
+
+on:
+  schedule:
+    - cron: "15 15 16 12 *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check launch date
+        id: launch-date
+        run: |
+          if [ "$(date -u +%F)" = "2026-12-16" ]; then
+            echo "launch=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "launch=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out release payload
+        if: steps.launch-date.outputs.launch == 'true'
+        uses: actions/checkout@v4
+
+      - name: Decrypt test page
+        if: steps.launch-date.outputs.launch == 'true'
+        env:
+          TEST_KEY: ${{ secrets.TEST_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$TEST_KEY"
+          mkdir -p public
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+            -pass env:TEST_KEY \
+            -in index.html.enc \
+            -out public/index.html
+
+      - name: Configure Pages
+        if: steps.launch-date.outputs.launch == 'true'
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        if: steps.launch-date.outputs.launch == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        if: steps.launch-date.outputs.launch == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4
