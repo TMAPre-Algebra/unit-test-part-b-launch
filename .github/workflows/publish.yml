@@ -1,6 +1,7 @@
 name: Publish Part B test
 
 on:
+  workflow_dispatch:
   schedule:
     - cron: "30 14 16 12 *"
 
